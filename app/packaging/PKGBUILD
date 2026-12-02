@@ -1,0 +1,24 @@
+pkgname=dobotlink-app
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Status and 3D schematic window for the DobotLink bridge'
+arch=('x86_64' 'aarch64')
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'wayland')
+makedepends=('rust' 'cargo' 'nodejs')
+source=()
+sha256sums=()
+
+build() {
+  cd "$startdir/.."
+  ./bin/build
+}
+
+package() {
+  cd "$startdir/.."
+  install -Dm755 src-tauri/target/release/dobotlink-app "$pkgdir/usr/bin/dobotlink-app"
+  install -Dm644 ../LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$startdir/dobotlink-app.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/dobotlink-app.svg"
+  sed "s|@BIN@|/usr/bin/dobotlink-app|" "$startdir/dobotlink-app.desktop" > "$srcdir/dobotlink-app.desktop"
+  install -Dm644 "$srcdir/dobotlink-app.desktop" "$pkgdir/usr/share/applications/dobotlink-app.desktop"
+}

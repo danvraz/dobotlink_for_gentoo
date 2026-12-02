@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+if [ -x "$HOME/.cargo/bin/cargo" ]; then
+  PATH="$HOME/.cargo/bin:$PATH"
+fi
+cd "$ROOT"
+node "$ROOT/scripts/prepare-dist.mjs"
+cargo build --release --manifest-path "$ROOT/src-tauri/Cargo.toml"
+echo "Built $ROOT/src-tauri/target/release/dobotlink-app"

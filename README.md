@@ -1,0 +1,99 @@
+# DobotLink
+
+A native Linux hardware bridge and CAD blueprint monitor for Dobot robotic arms.
+
+DobotLab runs in the browser, but the official DobotLink bridge only ships for Windows and macOS. DobotLink brings the full local bridge to Linux as a quiet background service, paired with a desktop schematic window that renders your arm's live joint kinematics in real time.
+
+---
+
+## Designed for the hardware
+
+**Instant browser activation.** Clicking **Start** on [DobotLab](https://dobotlab.dobot.cc) triggers the `DobotLink://` URI scheme, waking a `systemd` user service only when you need it. No daemon idling in the background unless you ask for it.
+
+**Drop-in protocol compatibility.** Answers the exact loopback WebSocket ports DobotLab expects, speaking Protocol v2 over USB serial for **Dobot Magician** and **Dobot Magician Lite**.
+
+| Port | Role | Advertised version |
+| --- | --- | --- |
+| `8088` | Setup shell (`GetVersion`) | `6.7.8-edu-x86-64-stable.5b6d1737.d4c9b67f.202611171457` |
+| `9090` | Robot JSON-RPC (`SearchDobot`, `ConnectDobot`, telemetry) | `5.13.1-win-x86-64-stable.d4c9b67f.202611171453` |
+
+**Live CAD blueprint.** The desktop app (`dobotlink-app`) loads the Dobot Magician Collada geometry into an interactive lined schematic. As the arm moves, each joint interpolates smoothly and lights up to show active motion, idle state, or disconnect. It reads your live Omarchy theme and Hyprland corner radius automatically.
+
+**Safe by default.** Queue mutations and motion commands stay disabled unless you explicitly pass `--initialization-writes` with a target device path.
+
+---
+
+## Install
+
+### 1. Build and register the bridge
+
+```sh
+go build -o "$HOME/.local/bin/dobotlink" ./cmd/dobotlink
+"$HOME/.local/bin/dobotlink" install
+```
+
+`install` places the binary in `~/.local/bin`, registers the `DobotLink://` desktop handler, and sets up `dobotlink-linux.service` for the current session. To start the bridge automatically at login, pass `--login`.
+
+### 2. Build the schematic app
+
+Requires Rust, Node.js, and WebKitGTK (`webkit2gtk-4.1` on Arch, `libwebkit2gtk-4.1-dev` on Debian/Ubuntu).
+
+```sh
+cd app
+npm install
+./bin/install
+```
+
+---
+
+## Usage
+
+```sh
+dobotlink open      # Start the bridge and open the blueprint window
+dobotlink tui       # Open the terminal monitor
+dobotlink status    # Print the current bridge snapshot as JSON
+dobotlink stop      # Stop the user service
+```
+
+Inside the desktop window:
+
+| Key | Action |
+| --- | --- |
+| `?` | Toggle shortcuts |
+| `Space` | Start the bridge or refresh |
+| `J` / `K` | Select next or previous port |
+| `1` – `4` | Switch camera projection (`ISO`, `TOP`, `FRONT`, `SIDE`) |
+| `R` | Refresh bridge state |
+| `C` | Reset camera |
+| `Q` | Quit |
+
+> **Browser permission note:** Chromium-based browsers may ask to allow **Local network access** for `dobotlab.dobot.cc` before permitting WebSocket connections to `localhost:8088` and `localhost:9090`.
+
+---
+
+## Serial Devices
+
+DobotLink recognizes **CP210x**, **CH340/CH341**, **FTDI**, and **Pyboard** USB serial nodes, or any explicit port passed via `--port`.
+
+- **Arch / Omarchy:** add your user to the `uucp` group.
+- **Debian / Ubuntu / Fedora:** add your user to the `dialout` group.
+
+If a serial node exists in `/dev` without read/write permission, `dobotlink-app` flags the exact device path and owning group directly in the sidebar. A sample udev rule is provided in [packaging/udev/99-dobotlink.rules.example](packaging/udev/99-dobotlink.rules.example) — replace `EXAMPLE_SERIAL` with your arm's `ID_SERIAL_SHORT` before installing.
+
+---
+
+## Project Layout
+
+```text
+cmd/dobotlink/        CLI and systemd service entrypoint
+internal/bridge/      Loopback WebSocket servers and device registry
+internal/protocol2/   Dobot Protocol v2 framing and Linux serial transport
+internal/monitor/     Terminal monitor (TUI)
+app/src-tauri/        Tauri backend, Unix control socket client, Omarchy theme & i18n
+app/dist/             Three.js CAD blueprint renderer and workbench UI
+packaging/            systemd unit, desktop entries, and udev rule example
+```
+
+## License
+
+[MIT](LICENSE)

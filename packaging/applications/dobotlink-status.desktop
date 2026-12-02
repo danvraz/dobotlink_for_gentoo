@@ -1,0 +1,15 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=DobotLink
+Name[da]=DobotLink
+GenericName=Robot bridge
+GenericName[da]=Robotbro
+Comment=Keyboard-driven status window for the DobotLink bridge
+Comment[da]=Tastaturstyret statusvindue for DobotLink-broen
+Exec=@BIN@ open
+Icon=dobotlink-app
+Terminal=false
+Categories=Utility;
+StartupNotify=true
+StartupWMClass=dobotlink-app

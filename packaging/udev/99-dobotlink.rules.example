@@ -1,0 +1,10 @@
+# Replace EXAMPLE_SERIAL with the arm's ID_SERIAL_SHORT from:
+#   udevadm info --query=property --name=/dev/ttyUSB0
+# Use GROUP="uucp" on Arch and Omarchy, or GROUP="dialout" on Debian, Ubuntu, and Fedora.
+# A generic CP210x, CH340, or FTDI id also matches unrelated USB adapters, so keep the serial.
+# Install a reviewed copy to /etc/udev/rules.d/99-dobotlink.rules, then reload udev.
+ACTION!="add|change", GOTO="dobotlink_end"
+SUBSYSTEM!="tty", GOTO="dobotlink_end"
+KERNEL!="ttyUSB[0-9]*|ttyACM[0-9]*", GOTO="dobotlink_end"
+ENV{ID_VENDOR_ID}=="10c4", ENV{ID_MODEL_ID}=="ea60", ENV{ID_SERIAL_SHORT}=="EXAMPLE_SERIAL", SYMLINK+="dobot", GROUP="uucp", MODE="0660"
+LABEL="dobotlink_end"

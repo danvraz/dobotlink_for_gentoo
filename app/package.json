@@ -1,0 +1,14 @@
+{
+  "name": "dobotlink-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DobotLink Tauri status and 3D schematic app",
+  "scripts": {
+    "prepare-dist": "node scripts/prepare-dist.mjs",
+    "dev": "cargo tauri dev",
+    "build": "cargo tauri build"
+  },
+  "dependencies": {
+    "three": "^0.158.0"
+  }
+}

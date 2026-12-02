@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=DobotLink
+GenericName=Robot hardware bridge
+Comment=Start the local DobotLink bridge for DobotLab
+Exec=@BIN@ launch %u
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/dobotlink;
+Categories=Utility;
+StartupNotify=false

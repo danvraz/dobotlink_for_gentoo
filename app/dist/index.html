@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DobotLink</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-mark">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M3 13.5H13M5 13.5V10.5L9.5 6L12 7.5M9.5 6L7 2.5L4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="square"/>
+        </svg>
+        <span>DobotLink</span>
+      </div>
+      <span class="brand-sep">/</span>
+      <span id="active-model-label" class="active-model mono">DOBOT MAGICIAN</span>
+    </div>
+
+    <div class="topbar-right">
+      <button id="start-btn" class="primary" style="display: none;">Start bridge</button>
+      <button id="refresh-btn">Refresh</button>
+      <div id="status-pill" class="status-badge status-connecting">
+        <span class="status-dot"></span>
+        <span id="status-label">Connecting</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <aside class="sidebar" aria-label="Bridge explorer">
+      <div id="alerts"></div>
+
+      <section class="panel-section">
+        <div class="section-header">
+          <span id="bridge-section-title">Bridge</span>
+          <span id="mode-badge" class="mono"></span>
+        </div>
+        <div id="meta-grid" class="kv-table" style="display: none;">
+          <div id="lab-label" class="kv-key">Lab protocol</div>
+          <div id="lab-value" class="kv-val mono">—</div>
+          <div id="bridge-label" class="kv-key">Bridge</div>
+          <div id="bridge-value" class="kv-val mono">—</div>
+        </div>
+        <div id="offline-note" class="device-sub" style="display: none;"></div>
+      </section>
+
+      <section class="panel-section">
+        <div class="section-header">
+          <span id="devices-title">Devices</span>
+        </div>
+        <div id="device-list" class="device-list"></div>
+      </section>
+
+      <section id="pose-section" class="panel-section" style="display: none;">
+        <div class="section-header">
+          <span id="pose-title">Pose</span>
+          <span class="mono">mm / deg</span>
+        </div>
+        <div id="pose-grid" class="pose-grid mono"></div>
+      </section>
+
+      <section class="panel-section">
+        <div class="section-header">
+          <span>Joints</span>
+          <span class="mono">4-DOF</span>
+        </div>
+        <div id="joints-list" class="joints-table mono"></div>
+      </section>
+    </aside>
+
+    <section class="viewport" aria-label="Blueprint schematic">
+      <div id="canvas-container"></div>
+
+      <div class="viewport-overlay-top">
+        <div class="drawing-stamp mono">
+          <div id="dwg-title" class="drawing-title">DWG-01 // DOBOT MAGICIAN CAD SCHEMATIC</div>
+          <div id="mesh-status">LOADING CAD MESHES...</div>
+        </div>
+
+        <div class="viewport-controls">
+          <div class="segmented" role="group" aria-label="Camera projection">
+            <button data-view="iso" class="active">ISO</button>
+            <button data-view="top">TOP</button>
+            <button data-view="front">FRONT</button>
+            <button data-view="side">SIDE</button>
+          </div>
+          <div class="segmented" role="group" aria-label="End effector">
+            <button data-tool="suction" class="active">SUCTION</button>
+            <button data-tool="gripper">GRIPPER</button>
+          </div>
+          <button id="camera-btn">Reset</button>
+        </div>
+      </div>
+
+      <div class="viewport-overlay-bottom mono">
+        <div>L1 135mm · L2 147mm · REACH 320mm</div>
+        <div class="legend-inline">
+          <span class="legend-item"><span class="joint-swatch" style="background: #00BFFF"></span> Moving</span>
+          <span class="legend-item"><span class="joint-swatch" style="background: #6FA8DC"></span> Idle</span>
+          <span class="legend-item"><span class="joint-swatch" style="background: #D84B44"></span> Offline</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar mono">
+    <div id="statusbar-left">dobotlink: connecting</div>
+    <div class="status-hints">
+      <span class="hint-item"><kbd>?</kbd> Help</span>
+      <span class="hint-item"><kbd>Space</kbd> Start/Refresh</span>
+      <span class="hint-item"><kbd>J</kbd>/<kbd>K</kbd> Port</span>
+      <span class="hint-item"><kbd>1-4</kbd> View</span>
+      <span class="hint-item"><kbd>C</kbd> Reset</span>
+      <span class="hint-item"><kbd>Q</kbd> Quit</span>
+    </div>
+  </footer>
+
+  <div id="help-overlay" class="help-overlay hidden">
+    <div id="help-title" class="help-title">Shortcuts</div>
+    <div id="help-rows" class="help-rows"></div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

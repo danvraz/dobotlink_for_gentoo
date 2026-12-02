@@ -1,0 +1,7 @@
+node_modules/
+target/
+app/dist/vendor/
+app/src-tauri/target/
+app/src-tauri/gen/schemas/
+*.bak
+.DS_Store

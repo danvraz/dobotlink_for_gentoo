@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+if [ -x "$HOME/.cargo/bin/cargo" ]; then
+  PATH="$HOME/.cargo/bin:$PATH"
+fi
+"$ROOT/bin/build"
+
+BIN="$HOME/.local/bin/dobotlink-app"
+APP_DIR="$HOME/.local/share/applications"
+ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
+mkdir -p "$(dirname "$BIN")" "$APP_DIR" "$ICON_DIR"
+install -m 0755 "$ROOT/src-tauri/target/release/dobotlink-app" "$BIN"
+install -m 0644 "$ROOT/packaging/dobotlink-app.svg" "$ICON_DIR/dobotlink-app.svg"
+sed "s|@BIN@|$BIN|" "$ROOT/packaging/dobotlink-app.desktop" > "$APP_DIR/dobotlink-app.desktop"
+rm -f "$APP_DIR/dobotlink-status.desktop"
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database "$APP_DIR" || true
+fi
+echo "Installed $BIN"
