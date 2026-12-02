@@ -1,6 +1,10 @@
-# DobotLink
+<p align="center">
+  <img src="app/src-tauri/icons/128x128@2x.png" width="96" height="96" alt="DobotLink">
+</p>
 
-A native Linux hardware bridge and CAD blueprint monitor for Dobot robotic arms.
+<h1 align="center">DobotLink</h1>
+
+<p align="center">A native Linux hardware bridge and CAD blueprint monitor for Dobot robotic arms.</p>
 
 DobotLab runs in the browser, but the official DobotLink bridge only ships for Windows and macOS. DobotLink brings the full local bridge to Linux as a quiet background service, paired with a desktop schematic window that renders your arm's live joint kinematics in real time.
 

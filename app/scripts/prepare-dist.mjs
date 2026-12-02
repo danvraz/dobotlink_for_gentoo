@@ -48,3 +48,8 @@ for (const file of files) {
 }
 
 console.log('Prepared dist/vendor Three.js modules (core, OrbitControls, ColladaLoader, TGALoader)');
+
+const iconSrc = path.join(rootDir, 'src-tauri', 'icons', '128x128.png');
+if (fs.existsSync(iconSrc)) {
+  fs.copyFileSync(iconSrc, path.join(rootDir, 'dist', 'icon.png'));
+}
