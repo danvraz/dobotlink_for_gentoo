@@ -9,13 +9,29 @@ fi
 
 BIN="$HOME/.local/bin/dobotlink-app"
 APP_DIR="$HOME/.local/share/applications"
-ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
-mkdir -p "$(dirname "$BIN")" "$APP_DIR" "$ICON_DIR"
+ICON_BASE="$HOME/.local/share/icons/hicolor"
+mkdir -p "$(dirname "$BIN")" "$APP_DIR" \
+  "$ICON_BASE/32x32/apps" \
+  "$ICON_BASE/64x64/apps" \
+  "$ICON_BASE/128x128/apps" \
+  "$ICON_BASE/256x256/apps" \
+  "$ICON_BASE/512x512/apps" \
+  "$ICON_BASE/scalable/apps"
+
 install -m 0755 "$ROOT/src-tauri/target/release/dobotlink-app" "$BIN"
-install -m 0644 "$ROOT/packaging/dobotlink-app.svg" "$ICON_DIR/dobotlink-app.svg"
+install -m 0644 "$ROOT/src-tauri/icons/32x32.png" "$ICON_BASE/32x32/apps/dobotlink-app.png"
+install -m 0644 "$ROOT/src-tauri/icons/64x64.png" "$ICON_BASE/64x64/apps/dobotlink-app.png"
+install -m 0644 "$ROOT/src-tauri/icons/128x128.png" "$ICON_BASE/128x128/apps/dobotlink-app.png"
+install -m 0644 "$ROOT/src-tauri/icons/128x128@2x.png" "$ICON_BASE/256x256/apps/dobotlink-app.png"
+install -m 0644 "$ROOT/src-tauri/icons/icon.png" "$ICON_BASE/512x512/apps/dobotlink-app.png"
+install -m 0644 "$ROOT/packaging/dobotlink-app.svg" "$ICON_BASE/scalable/apps/dobotlink-app.svg"
+
 sed "s|@BIN@|$BIN|" "$ROOT/packaging/dobotlink-app.desktop" > "$APP_DIR/dobotlink-app.desktop"
 rm -f "$APP_DIR/dobotlink-status.desktop"
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$APP_DIR" || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t "$ICON_BASE" >/dev/null 2>&1 || true
 fi
 echo "Installed $BIN"
