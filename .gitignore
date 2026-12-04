@@ -5,3 +5,5 @@ app/src-tauri/target/
 app/src-tauri/gen/schemas/
 *.bak
 .DS_Store
+dobotlink-tui
+*.exe
