@@ -5,13 +5,13 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
 
 	tea "charm.land/bubbletea/v2"
 
+	"dobotlink-linux/internal/config"
 	"dobotlink-linux/internal/tui"
 )
 
@@ -19,14 +19,23 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	cfg := config.DefaultConfig()
 	demo := flag.Bool("demo", false, "run in demo mode without a Dobot or bridge")
-	ws := flag.String("ws", "ws://localhost:9090/", "bridge robot WebSocket URL")
+	ws := flag.String("ws", config.DefaultConfig().BridgeURL, "bridge robot WebSocket URL")
+	serial := flag.String("serial", config.DefaultConfig().SerialPort, "Dobot serial device")
 	flag.Parse()
 
-	model := tui.NewModel(*demo, *ws)
+	cfg.DemoMode = *demo
+	if *ws != config.DefaultConfig().BridgeURL {
+		cfg.BridgeURL = *ws
+	}
+	if *serial != config.DefaultConfig().SerialPort {
+		cfg.SerialPort = *serial
+	}
+
+	model := tui.NewModel(cfg)
 	if _, err := tea.NewProgram(model, tea.WithContext(ctx)).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "dobotlink-tui:", err)
 		os.Exit(1)
 	}
-	slog.Debug("dobotlink-tui exited")
 }
