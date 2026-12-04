@@ -45,6 +45,15 @@ const state = {
   ],
 };
 
+// Safe Dobot Magician joint ranges (degrees). J1-J4 are the driven axes;
+// the 5th joint (gripper / wrist roll) is shown live but not driven here.
+const JOINT_LIMITS = [
+  { min: -90, max: 90, step: 1 },    // J1 Base
+  { min: -20, max: 85, step: 1 },    // J2 Shoulder
+  { min: -20, max: 85, step: 1 },    // J3 Elbow
+  { min: -135, max: 135, step: 1 },  // J4 Wrist / roll
+];
+
 // ---------------------------------------------------------------------------
 // Blueprint Three.js Scene
 // ---------------------------------------------------------------------------
@@ -616,17 +625,28 @@ function renderUI() {
     state.targetAngles[idx] = selected?.pose ? joint.angle : [0, 20, 7, 0, 0][idx];
   });
 
+  const canWrite = Boolean(selected?.status === 'connected' && payload.snapshot?.initializationWrites);
   document.getElementById('joints-list').innerHTML = joints
     .map((joint, idx) => {
       const js = state.jointStates[idx];
       const tag = !joint.isConnected ? 'off' : joint.isMoving ? 'mov' : 'idle';
       const angleText = joint.isConnected ? `${formatFixed(joint.angle, 1)}°` : '—';
+      const limit = JOINT_LIMITS[idx];
+      const control = limit && canWrite
+        ? `
+          <div class="joint-control">
+            <input type="range" class="joint-slider" data-joint="${idx}" min="${limit.min}" max="${limit.max}" step="${limit.step}" value="${state.targetAngles[idx]}">
+            <input type="number" class="joint-input" data-joint="${idx}" min="${limit.min}" max="${limit.max}" step="${limit.step}" value="${state.targetAngles[idx]}">
+          </div>
+        `
+        : `<span class="joint-control-off">—</span>`;
       return `
-        <div class="joint-row">
+        <div class="joint-row" data-joint="${idx}">
           <span class="joint-swatch" style="background: ${js.color}"></span>
           <span class="joint-name">J${idx + 1} ${joint.name}</span>
           <span class="joint-angle">${angleText}</span>
           <span class="joint-state-tag">${tag}</span>
+          ${control}
         </div>
       `;
     })
@@ -710,6 +730,29 @@ function selectRelative(delta) {
   renderUI();
 }
 
+async function moveJoint(index, angleDeg) {
+  const devices = state.payload?.devices || [];
+  const selected = devices[state.selectedIndex];
+  if (!selected || selected.status !== 'connected') return;
+  const limit = JOINT_LIMITS[index];
+  if (!limit) return;
+  const value = Math.min(Math.max(angleDeg, limit.min), limit.max);
+  state.targetAngles[index] = value;
+  // PTPCmd mode 2 drives all four arm joints at once (x=J1, y=J2, z=J3, r=J4).
+  try {
+    await tauriInvoke('move_joint', {
+      portName: selected.portName,
+      mode: 2,
+      j1: state.targetAngles[0],
+      j2: state.targetAngles[1],
+      j3: state.targetAngles[2],
+      j4: state.targetAngles[3],
+    });
+  } catch (err) {
+    console.error('Failed to move joint:', err);
+  }
+}
+
 function toggleHelp(force) {
   state.helpOpen = typeof force === 'boolean' ? force : !state.helpOpen;
   document.getElementById('help-overlay').classList.toggle('hidden', !state.helpOpen);
@@ -764,6 +807,28 @@ window.addEventListener('keydown', (event) => {
   }
 });
 
+function onJointInput(event) {
+  const control = event.target.closest('[data-joint]');
+  if (!control) return;
+  const idx = Number(control.dataset.joint);
+  const value = Number(control.value);
+  if (!Number.isFinite(value)) return;
+  state.targetAngles[idx] = value;
+  const parent = control.parentElement;
+  if (!parent) return;
+  const pair = control.classList.contains('joint-slider')
+    ? parent.querySelector('.joint-input')
+    : parent.querySelector('.joint-slider');
+  if (pair) pair.value = value;
+}
+
+function onJointChange(event) {
+  const control = event.target.closest('[data-joint]');
+  if (!control) return;
+  const idx = Number(control.dataset.joint);
+  moveJoint(idx, Number(control.value));
+}
+
 async function init() {
   animate();
   loadMagicianMeshes();
@@ -774,6 +839,10 @@ async function init() {
   } catch (err) {
     console.error('Failed to load initial state:', err);
   }
+
+  const jointsList = document.getElementById('joints-list');
+  jointsList.addEventListener('input', onJointInput);
+  jointsList.addEventListener('change', onJointChange);
 
   const listen = window.__TAURI__?.event?.listen;
   if (listen) {

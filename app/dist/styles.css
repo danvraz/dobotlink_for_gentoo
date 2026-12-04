@@ -340,6 +340,70 @@ button.active {
   text-align: right;
 }
 
+.joint-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-width: 132px;
+}
+
+.joint-slider {
+  width: 100px;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--bg-light);
+  border: none;
+  border-radius: 3px;
+  outline: none;
+  opacity: 0.8;
+}
+
+.joint-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.joint-slider:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.joint-slider:disabled::-webkit-slider-thumb {
+  background: var(--muted);
+  cursor: not-allowed;
+}
+
+.joint-input {
+  width: 44px;
+  font-size: 11px;
+  font-family: inherit;
+  color: var(--fg);
+  background: var(--bg-dark);
+  border: 1px solid var(--border);
+  border-radius: min(var(--radius), 3px);
+  padding: 1px 4px;
+  text-align: right;
+}
+
+.joint-input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.joint-control-off {
+  color: var(--muted);
+  font-size: 10px;
+  min-width: 44px;
+  text-align: right;
+}
+
 /* Blueprint Viewport */
 .viewport {
   flex: 1;

@@ -79,10 +79,54 @@ Inside the desktop window:
 
 DobotLink recognizes **CP210x**, **CH340/CH341**, **FTDI**, and **Pyboard** USB serial nodes, or any explicit port passed via `--port`.
 
-- **Arch / Omarchy:** add your user to the `uucp` group.
+- **Arch / Omarchy / Gentoo:** add your user to the `uucp` group.
 - **Debian / Ubuntu / Fedora:** add your user to the `dialout` group.
 
 If a serial node exists in `/dev` without read/write permission, `dobotlink-app` flags the exact device path and owning group directly in the sidebar. A sample udev rule is provided in [packaging/udev/99-dobotlink.rules.example](packaging/udev/99-dobotlink.rules.example) — replace `EXAMPLE_SERIAL` with your arm's `ID_SERIAL_SHORT` before installing.
+
+---
+
+## Gentoo
+
+DobotLink is portable Go/Rust software and builds on Gentoo. See
+[packaging/gentoo/README.md](packaging/gentoo/README.md) for the openrc init
+script, `conf.d`, ebuild templates, and manual install steps. In short:
+
+```sh
+emerge --ask dev-lang/go
+go build -o /usr/local/bin/dobotlink ./cmd/dobotlink
+cp packaging/gentoo/dobotlink.openrc /etc/init.d/dobotlink
+cp packaging/gentoo/dobotlink.confd  /etc/conf.d/dobotlink
+rc-update add dobotlink default
+```
+
+Gentoo uses the `uucp` group for serial nodes, so add your user to `uucp` and
+install the udev rule from `packaging/udev/`.
+
+---
+
+## Joint control via the digital twin
+
+The schematic window (`dobotlink-app`) shows all five Dobot Magician joints
+and lets you command J1–J4 (base, shoulder, elbow, wrist) with per-joint
+sliders. Moving a slider sends a Dobot Protocol 2 `SetPTPCmd` (ID 84,
+absolute joint-angle mode 2) through the bridge control socket, and the 3D twin
+animates to match.
+
+Joint sliders are enabled only when:
+
+1. a Dobot is connected, **and**
+2. the bridge was started with `--initialization-writes` (motion commands are
+   disabled by default for safety).
+
+Example:
+
+```sh
+dobotlink serve --initialization-writes --port /dev/ttyUSB0
+```
+
+The 5th joint (gripper / wrist roll) is shown live but is not driven by the
+sliders. See `packaging/gentoo/README.md` for Gentoo-specific notes.
 
 ---
 

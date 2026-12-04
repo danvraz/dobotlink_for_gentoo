@@ -1,0 +1,12 @@
+# /etc/conf.d/dobotlink - settings for the DobotLink openrc service
+
+# Extra options passed to `dobotlink serve`.
+# Motion commands (including digital-twin joint sliders) are disabled by default
+# for safety. To control joints, uncomment and adjust:
+#   DOBOTLINK_OPTS="--initialization-writes --port /dev/ttyUSB0"
+#
+# You can approve multiple ports with --port /dev/ttyUSB0 --port /dev/ttyACM0.
+DOBOTLINK_OPTS=""
+
+# User the bridge runs as. Must be a member of `uucp` to open /dev/ttyUSB*.
+DOBOTLINK_USER="root"

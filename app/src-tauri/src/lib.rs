@@ -315,6 +315,31 @@ fn start_bridge_service(state: State<'_, AppState>) -> Result<BridgePayload, Str
     Ok(collect_payload(&state.socket, &state.tracker))
 }
 
+// move_joint issues a Dobot Protocol 2 SetPTPCmd (ID 84, absolute joint-angle
+// mode 2) to the named connected device through the bridge control socket.
+// Requires the bridge to be started with --initialization-writes.
+#[tauri::command]
+fn move_joint(
+    state: State<'_, AppState>,
+    port_name: String,
+    mode: u8,
+    j1: f64,
+    j2: f64,
+    j3: f64,
+    j4: f64,
+) -> Result<bool, String> {
+    let params = serde_json::json!({
+        "portName": port_name,
+        "mode": mode,
+        "j1": j1,
+        "j2": j2,
+        "j3": j3,
+        "j4": j4,
+    });
+    status::command(&state.socket, "MoveToJoint", &params)?;
+    Ok(true)
+}
+
 #[tauri::command]
 fn get_schematic_data(
     state: State<'_, AppState>,
@@ -371,6 +396,7 @@ pub fn run_gui(socket: PathBuf) -> Result<(), String> {
             get_app_state,
             refresh_state,
             start_bridge_service,
+            move_joint,
             get_schematic_data,
             quit_app,
         ])

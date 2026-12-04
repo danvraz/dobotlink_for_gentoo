@@ -1,0 +1,43 @@
+#!/sbin/openrc-run
+# OpenRC init script for the DobotLink hardware bridge (Gentoo).
+#
+# Install:
+#   cp packaging/gentoo/dobotlink.openrc /etc/init.d/dobotlink
+#   cp packaging/gentoo/dobotlink.confd  /etc/conf.d/dobotlink
+#   chmod +x /etc/init.d/dobotlink
+#   rc-update add dobotlink default
+#
+# Edit /etc/conf.d/dobotlink to set DOBOTLINK_OPTS. To command joints from the
+# digital twin you must opt into initialization writes, e.g.:
+#   DOBOTLINK_OPTS="--initialization-writes --port /dev/ttyUSB0"
+
+description="DobotLink Dobot arm hardware bridge"
+description_ru="DobotLink Dobot arm hardware bridge"
+
+depend() {
+    after bootmisc
+    want dbus
+}
+
+start_pre() {
+    checkpath -d -m 0755 -o "${DOBOTLINK_USER:-root}" /run/dobotlink-linux
+}
+
+start() {
+    ebegin "Starting DobotLink bridge"
+    start-stop-daemon --start --background --make-pidfile \
+        --pidfile /run/dobotlink-linux/dobotlink.pid \
+        --user "${DOBOTLINK_USER:-root}" \
+        --exec /usr/bin/dobotlink \
+        -- serve \
+            --socket /run/dobotlink-linux/control.sock \
+            ${DOBOTLINK_OPTS}
+    eend $?
+}
+
+stop() {
+    ebegin "Stopping DobotLink bridge"
+    start-stop-daemon --stop --pidfile /run/dobotlink-linux/dobotlink.pid \
+        --user "${DOBOTLINK_USER:-root}"
+    eend $?
+}

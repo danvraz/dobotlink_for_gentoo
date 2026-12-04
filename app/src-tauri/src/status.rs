@@ -8,6 +8,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -108,6 +109,53 @@ pub fn start_bridge() -> Result<(), String> {
     } else {
         Err(detail)
     }
+}
+
+// Sends a command to the bridge control socket (POST /command) and returns the
+// decoded JSON `result`, or the bridge's `error` string when one is present.
+pub fn command(socket: &Path, method: &str, params: &Value) -> Result<Value, String> {
+    let mut stream = UnixStream::connect(socket)
+        .map_err(|_| "The bridge is not running.".to_string())?;
+    stream
+        .set_read_timeout(Some(Duration::from_millis(800)))
+        .map_err(|err| err.to_string())?;
+    stream
+        .set_write_timeout(Some(Duration::from_millis(800)))
+        .map_err(|err| err.to_string())?;
+
+    let body = serde_json::to_string(&serde_json::json!({"method": method, "params": params}))
+        .map_err(|err| err.to_string())?;
+    let request = format!(
+        "POST /command HTTP/1.1\r\nHost: dobotlink\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(),
+        body
+    );
+    stream
+        .write_all(request.as_bytes())
+        .map_err(|_| "The control socket did not answer.".to_string())?;
+
+    let mut body = Vec::new();
+    stream
+        .take(256 * 1024 + 1)
+        .read_to_end(&mut body)
+        .map_err(|_| "The control socket did not answer.".to_string())?;
+    if body.len() > 256 * 1024 {
+        return Err("The control socket did not answer.".to_string());
+    }
+    let text = String::from_utf8(body).map_err(|_| "The control socket did not answer.".to_string())?;
+    let Some((head, payload)) = text.split_once("\r\n\r\n") else {
+        return Err("The control socket did not answer.".to_string());
+    };
+    let status_line = head.lines().next().unwrap_or("");
+    if !status_line.contains(" 200 ") && !status_line.ends_with(" 200") {
+        return Err(format!("The bridge rejected the command: {status_line}"));
+    }
+    let parsed: Value = serde_json::from_str(payload.trim())
+        .map_err(|_| "The control socket did not answer.".to_string())?;
+    if let Some(err) = parsed.get("error") {
+        return Err(err.as_str().unwrap_or("command rejected").to_string());
+    }
+    Ok(parsed.get("result").cloned().unwrap_or(Value::Null))
 }
 
 fn current_uid() -> u32 {

@@ -95,7 +95,7 @@ func serve(ctx context.Context, args []string) error {
 		}
 	}
 	listeners = append(listeners, control)
-	servers = append(servers, httpServer(service.Status()))
+	servers = append(servers, httpServer(service.Control()))
 	errChannel := make(chan error, len(servers))
 	for i, server := range servers {
 		go func() { errChannel <- server.Serve(listeners[i]) }()
