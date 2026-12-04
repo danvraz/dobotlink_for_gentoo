@@ -121,6 +121,8 @@ pub struct BridgePayload {
     pub blocked: Vec<BlockedDevice>,
     pub palette: UiPalette,
     pub strings: UiStrings,
+    pub demo_mode: bool,
+    pub demo_joints: Vec<JointView>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -259,13 +261,46 @@ pub fn disconnected_joints() -> Vec<JointView> {
 pub struct AppState {
     pub socket: PathBuf,
     pub tracker: Arc<Mutex<MotionTracker>>,
+    pub demo_mode: AtomicBool,
+    pub demo_angles: Arc<Mutex<[f64; 4]>>,
 }
 
-pub fn collect_payload(socket: &Path, tracker: &Mutex<MotionTracker>) -> BridgePayload {
-    let fetched = status::fetch(socket);
+pub fn collect_payload(state: &AppState) -> BridgePayload {
+    let fetched = status::fetch(&state.socket);
     let blocked = serial::permission_blocks();
     let palette = UiPalette::from(&theme::load_live());
     let strings = UiStrings::from(&Strings::load_live());
+    let demo_mode = state.demo_mode.load(Ordering::Relaxed);
+    let demo_angles = *state.demo_angles.lock().expect("demo angles mutex poisoned");
+
+    // Build demo joint views from local demo angles
+    let demo_joints: Vec<JointView> = JOINT_NAMES
+        .iter()
+        .enumerate()
+        .take(4)
+        .map(|(index, name)| JointView {
+            index,
+            name: (*name).to_string(),
+            angle: demo_angles[index],
+            is_moving: false,
+            is_connected: demo_mode,
+            state: if demo_mode { "connected_idle" } else { "not_connected" },
+            color: if demo_mode {
+                COLOR_CONNECTED_IDLE.to_string()
+            } else {
+                COLOR_NOT_CONNECTED.to_string()
+            },
+        })
+        .chain(std::iter::once(JointView {
+            index: 4,
+            name: JOINT_NAMES[4].to_string(),
+            angle: 0.0,
+            is_moving: false,
+            is_connected: false,
+            state: "not_connected".to_string(),
+            color: COLOR_NOT_CONNECTED.to_string(),
+        }))
+        .collect();
 
     match fetched {
         Ok(snapshot) => {
@@ -281,6 +316,8 @@ pub fn collect_payload(socket: &Path, tracker: &Mutex<MotionTracker>) -> BridgeP
                 blocked,
                 palette,
                 strings,
+                demo_mode,
+                demo_joints,
             }
         }
         Err(error) => {
@@ -294,6 +331,8 @@ pub fn collect_payload(socket: &Path, tracker: &Mutex<MotionTracker>) -> BridgeP
                 blocked,
                 palette,
                 strings,
+                demo_mode,
+                demo_joints,
             }
         }
     }
@@ -301,23 +340,25 @@ pub fn collect_payload(socket: &Path, tracker: &Mutex<MotionTracker>) -> BridgeP
 
 #[tauri::command]
 fn get_app_state(state: State<'_, AppState>) -> BridgePayload {
-    collect_payload(&state.socket, &state.tracker)
+    collect_payload(&state)
 }
 
 #[tauri::command]
 fn refresh_state(state: State<'_, AppState>) -> BridgePayload {
-    collect_payload(&state.socket, &state.tracker)
+    collect_payload(&state)
 }
 
 #[tauri::command]
 fn start_bridge_service(state: State<'_, AppState>) -> Result<BridgePayload, String> {
     status::start_bridge()?;
-    Ok(collect_payload(&state.socket, &state.tracker))
+    Ok(collect_payload(&state))
 }
 
 // move_joint issues a Dobot Protocol 2 SetPTPCmd (ID 84, absolute joint-angle
 // mode 2) to the named connected device through the bridge control socket.
-// Requires the bridge to be started with --initialization-writes.
+// Requires the bridge to be started with --initialization-writes. In demo mode
+// (no physical Dobot), the angles are stored locally so the digital twin can
+// be animated without hardware.
 #[tauri::command]
 fn move_joint(
     state: State<'_, AppState>,
@@ -328,6 +369,16 @@ fn move_joint(
     j3: f64,
     j4: f64,
 ) -> Result<bool, String> {
+    let demo_mode = state.demo_mode.load(Ordering::Relaxed);
+    if demo_mode {
+        // Update local demo angles for the digital twin
+        let mut angles = state.demo_angles.lock().expect("demo angles mutex poisoned");
+        angles[0] = j1;
+        angles[1] = j2;
+        angles[2] = j3;
+        angles[3] = j4;
+        return Ok(true);
+    }
     let params = serde_json::json!({
         "portName": port_name,
         "mode": mode,
@@ -340,17 +391,37 @@ fn move_joint(
     Ok(true)
 }
 
+// set_demo_mode toggles demo/simulation mode. When enabled, joint sliders
+// animate the digital twin locally without requiring a physical Dobot or the
+// bridge to be running with --initialization-writes.
+#[tauri::command]
+fn set_demo_mode(state: State<'_, AppState>, enabled: bool) -> Result<bool, String> {
+    state.demo_mode.store(enabled, Ordering::Relaxed);
+    Ok(true)
+}
+
 #[tauri::command]
 fn get_schematic_data(
     state: State<'_, AppState>,
     port_name: Option<String>,
 ) -> SchematicData {
-    let payload = collect_payload(&state.socket, &state.tracker);
+    let payload = collect_payload(&state);
     let selected = port_name
         .as_deref()
         .and_then(|name| payload.devices.iter().find(|d| d.port_name == name))
         .or_else(|| payload.devices.iter().find(|d| d.status == "connected"))
         .or_else(|| payload.devices.first());
+
+    if payload.demo_mode {
+        // Demo mode: always return local demo joints
+        return SchematicData {
+            status: "demo".to_string(),
+            port_name: None,
+            model: Some("Demo".to_string()),
+            pose: None,
+            joints: payload.demo_joints.clone(),
+        };
+    }
 
     match selected {
         Some(device) => SchematicData {
@@ -373,7 +444,11 @@ fn get_schematic_data(
             port_name: None,
             model: None,
             pose: None,
-            joints: disconnected_joints(),
+            joints: if payload.demo_mode {
+                payload.demo_joints.clone()
+            } else {
+                disconnected_joints()
+            },
         },
     }
 }
@@ -386,17 +461,30 @@ fn quit_app(app: tauri::AppHandle) {
 pub fn run_gui(socket: PathBuf) -> Result<(), String> {
     let tracker = Arc::new(Mutex::new(MotionTracker::default()));
     let stop_flag = Arc::new(AtomicBool::new(false));
-    let poll_socket = socket.clone();
-    let poll_tracker = Arc::clone(&tracker);
-    let poll_stop = Arc::clone(&stop_flag);
+    let demo_angles = Arc::new(Mutex::new([0.0; 4]));
+
+    let state = AppState {
+        socket: socket.clone(),
+        tracker: Arc::clone(&tracker),
+        demo_mode: AtomicBool::new(false),
+        demo_angles: Arc::clone(&demo_angles),
+    };
+
+    let poll_state = AppState {
+        socket,
+        tracker,
+        demo_mode: state.demo_mode.clone(),
+        demo_angles,
+    };
 
     tauri::Builder::default()
-        .manage(AppState { socket, tracker })
+        .manage(state)
         .invoke_handler(tauri::generate_handler![
             get_app_state,
             refresh_state,
             start_bridge_service,
             move_joint,
+            set_demo_mode,
             get_schematic_data,
             quit_app,
         ])
@@ -413,7 +501,7 @@ pub fn run_gui(socket: PathBuf) -> Result<(), String> {
             let thread_stop = Arc::clone(&poll_stop);
             std::thread::spawn(move || {
                 while !thread_stop.load(Ordering::Relaxed) {
-                    let payload = collect_payload(&poll_socket, &poll_tracker);
+                    let payload = collect_payload(&poll_state);
                     let _ = app_handle.emit("bridge-state-updated", &payload);
                     std::thread::sleep(POLL_INTERVAL);
                 }

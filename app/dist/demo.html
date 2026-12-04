@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DobotLink — Digital Twin</title>
+  <link rel="icon" type="image/png" href="./icon.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0d12; color: #e2e4e9; font-family: "JetBrains Mono Nerd Font", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+
+    .app { display: flex; flex-direction: column; height: 100vh; }
+
+    /* Top bar */
+    .topbar { height: 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: #0e1015; border-bottom: 1px solid rgba(255,255,255,0.08); border-top: 2px solid #ffd60a; }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .brand { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 12px; letter-spacing: -0.01em; }
+    .brand img { width: 16px; height: 16px; }
+    .brand-sep { color: #787e8c; opacity: 0.5; }
+    .model-chip { font-size: 11px; color: #787e8c; letter-spacing: 0.03em; }
+
+    button { font-family: inherit; font-size: 11px; font-weight: 500; color: #e2e4e9; background: transparent; border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; padding: 3px 8px; cursor: pointer; line-height: 1.4; }
+    button:hover { background: #161921; border-color: rgba(255,255,255,0.14); }
+    button.primary { background: #ffd60a; color: #000000; border-color: #ffd60a; font-weight: 600; }
+    button.primary:hover { filter: brightness(1.06); }
+    button.danger { background: transparent; color: #d84b44; border-color: rgba(216,75,68,0.4); }
+    button.danger:hover { background: rgba(216,75,68,0.1); }
+    button.active { background: #161921; border-color: #ffd60a; color: #e2e4e9; }
+
+    /* Workbench */
+    .workbench { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+    .sidebar { width: 300px; flex-shrink: 0; background: #0e1015; border-right: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; overflow-y: auto; }
+    .viewport { flex: 1; min-width: 0; position: relative; background: #0b0d12; }
+
+    #canvas-container { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    .panel-section { border-bottom: 1px solid rgba(255,255,255,0.08); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
+    .section-header { display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #787e8c; }
+
+    .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 7px; border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; font-size: 11px; font-weight: 500; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .status-online { color: #38b27b; }
+    .status-connecting { color: #787e8c; }
+    .status-offline { color: #d84b44; }
+    .status-demo { color: #ffd60a; }
+
+    .kv-table { display: grid; grid-template-columns: 92px 1fr; gap: 3px 8px; font-size: 11px; }
+    .kv-key { color: #787e8c; }
+    .kv-val { color: #e2e4e9; text-align: right; }
+
+    .alert-banner { margin: 8px 12px 0; padding: 7px 9px; font-size: 11px; line-height: 1.4; color: #d84b44; background: rgba(216,75,68,0.09); border: 1px solid rgba(216,75,68,0.3); border-left: 2px solid #d84b44; }
+
+    .device-list { display: flex; flex-direction: column; gap: 2px; margin: 0 -12px; }
+    .device-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 12px 5px 10px; border-left: 2px solid transparent; cursor: pointer; }
+    .device-row:hover { background: rgba(255,255,255,0.06); }
+    .device-row.selected { background: rgba(255,255,255,0.06); border-left-color: #ffd60a; }
+    .device-info { display: flex; flex-direction: column; min-width: 0; }
+    .device-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .device-sub { font-size: 11px; color: #787e8c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .device-state { font-size: 10px; color: #787e8c; flex-shrink: 0; }
+    .device-state.connected { color: #38b27b; }
+    .device-state.demo { color: #ffd60a; }
+
+    /* Joint controls */
+    .joints-table { display: flex; flex-direction: column; gap: 2px; }
+    .joint-row { display: grid; grid-template-columns: 10px 1fr auto auto 150px; align-items: center; gap: 8px; padding: 3px 2px; font-size: 11px; }
+    .joint-swatch { width: 6px; height: 6px; border-radius: 1px; }
+    .joint-name { color: #e2e4e9; }
+    .joint-angle { color: #e2e4e9; min-width: 48px; text-align: right; }
+    .joint-state-tag { color: #787e8c; font-size: 10px; min-width: 46px; text-align: right; }
+
+    .joint-control { display: flex; align-items: center; gap: 6px; flex-shrink: 0; min-width: 150px; }
+    .joint-slider { width: 100px; height: 6px; -webkit-appearance: none; appearance: none; background: #161921; border: none; border-radius: 3px; outline: none; opacity: 0.8; }
+    .joint-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; background: #ffd60a; border-radius: 50%; cursor: pointer; }
+    .joint-slider:disabled { opacity: 0.35; cursor: not-allowed; }
+    .joint-slider:disabled::-webkit-slider-thumb { background: #787e8c; cursor: not-allowed; }
+    .joint-input { width: 44px; font-size: 11px; font-family: inherit; color: #e2e4e9; background: #0b0d12; border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; padding: 1px 4px; text-align: right; }
+    .joint-input:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Demo mode toggle */
+    .demo-toggle { display: flex; align-items: center; gap: 8px; margin: 8px 12px; padding: 8px; background: rgba(255,214,10,0.08); border: 1px solid rgba(255,214,10,0.3); border-radius: 4px; font-size: 11px; }
+    .demo-toggle input { accent-color: #ffd60a; }
+    .demo-toggle label { color: #e2e4e9; cursor: pointer; }
+
+    /* Viewport overlays */
+    .viewport-overlay-top { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; z-index: 5; }
+    .drawing-stamp { display: flex; flex-direction: column; gap: 2px; font-size: 10px; letter-spacing: 0.06em; color: #787e8c; }
+    .drawing-title { color: #e2e4e9; opacity: 0.85; }
+    .viewport-controls { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+    .segmented { display: inline-flex; border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; background: #0e1015; overflow: hidden; }
+    .segmented button { border: none; border-right: 1px solid rgba(255,255,255,0.08); border-radius: 0; padding: 3px 8px; font-size: 10px; letter-spacing: 0.04em; color: #787e8c; }
+    .segmented button:last-child { border-right: none; }
+    .segmented button.active { background: #161921; color: #e2e4e9; border-bottom: 1px solid #ffd60a; }
+
+    .viewport-overlay-bottom { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; font-size: 10px; letter-spacing: 0.04em; color: #787e8c; z-index: 5; }
+    .legend-inline { display: flex; align-items: center; gap: 12px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+
+    /* Status bar */
+    .statusbar { height: 24px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: #0e1015; border-top: 1px solid rgba(255,255,255,0.08); font-size: 11px; color: #787e8c; }
+    .status-hints { display: flex; align-items: center; gap: 12px; }
+    .hint-item kbd { font-family: inherit; color: #e2e4e9; font-weight: 500; }
+
+    /* Help modal */
+    .help-overlay { position: fixed; inset: 36px 0 24px 0; background: rgba(14,16,21,0.96); display: flex; flex-direction: column; justify-content: center; padding: 40px 56px; gap: 14px; z-index: 20; }
+    .help-overlay.hidden { display: none; }
+    .help-title { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #ffd60a; }
+    .help-rows { display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
+    .help-row { display: flex; align-items: center; gap: 14px; font-size: 12px; }
+    .key-cap { min-width: 54px; text-align: center; padding: 2px 7px; background: #161921; border: 1px solid rgba(255,255,255,0.14); border-radius: 3px; color: #e2e4e9; font-size: 11px; }
+
+    .mono { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <img src="./icon.png" alt="" aria-hidden="true">
+          <span>DobotLink</span>
+        </div>
+        <span class="brand-sep">/</span>
+        <span id="model-chip" class="model-chip mono">DOBOT MAGICIAN</span>
+      </div>
+      <div class="topbar-right">
+        <button id="start-btn" class="primary" style="display:none;">Start bridge</button>
+        <button id="refresh-btn">Refresh</button>
+        <div id="status-pill" class="status-badge status-connecting">
+          <span class="status-dot"></span>
+          <span id="status-label">Connecting</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="workbench">
+      <aside class="sidebar" aria-label="Bridge explorer">
+        <div id="alerts"></div>
+
+        <div class="demo-toggle">
+          <input type="checkbox" id="demo-toggle" checked>
+          <label for="demo-toggle">Demo mode — control the twin without a Dobot</label>
+        </div>
+
+        <section class="panel-section">
+          <div class="section-header">
+            <span>Bridge</span>
+            <span id="mode-badge" class="mono"></span>
+          </div>
+          <div id="meta-grid" class="kv-table" style="display:none;">
+            <div id="lab-label" class="kv-key">Lab protocol</div>
+            <div id="lab-value" class="kv-val mono">—</div>
+            <div id="bridge-label" class="kv-key">Bridge</div>
+            <div id="bridge-value" class="kv-val mono">—</div>
+          </div>
+          <div id="offline-note" class="device-sub" style="display:none;"></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-header">
+            <span>Devices</span>
+          </div>
+          <div id="device-list" class="device-list"></div>
+        </section>
+
+        <section id="pose-section" class="panel-section" style="display:none;">
+          <div class="section-header">
+            <span>Pose</span>
+            <span class="mono">mm / deg</span>
+          </div>
+          <div id="pose-grid" class="pose-grid mono"></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-header">
+            <span>Joints</span>
+            <span class="mono">4-DOF</span>
+          </div>
+          <div id="joints-list" class="joints-table mono"></div>
+        </section>
+      </aside>
+
+      <section class="viewport" aria-label="Blueprint schematic">
+        <div id="canvas-container"></div>
+
+        <div class="viewport-overlay-top">
+          <div class="drawing-stamp">
+            <div id="dwg-title" class="drawing-title">DWG-01 // DOBOT MAGICIAN CAD SCHEMATIC</div>
+            <div id="mesh-status">LOADING CAD MESHES...</div>
+          </div>
+          <div class="viewport-controls">
+            <div class="segmented" role="group" aria-label="Camera projection">
+              <button data-view="iso" class="active">ISO</button>
+              <button data-view="top">TOP</button>
+              <button data-view="front">FRONT</button>
+              <button data-view="side">SIDE</button>
+            </div>
+            <div class="segmented" role="group" aria-label="End effector">
+              <button data-tool="suction" class="active">SUCTION</button>
+              <button data-tool="gripper">GRIPPER</button>
+            </div>
+            <button id="camera-btn">Reset</button>
+          </div>
+        </div>
+
+        <div class="viewport-overlay-bottom mono">
+          <div>L1 135mm · L2 147mm · REACH 320mm</div>
+          <div class="legend-inline">
+            <span class="legend-item"><span class="joint-swatch" style="background:#00BFFF"></span> Moving</span>
+            <span class="legend-item"><span class="joint-swatch" style="background:#6FA8DC"></span> Idle</span>
+            <span class="legend-item"><span class="joint-swatch" style="background:#D84B44"></span> Offline</span>
+            <span class="legend-item"><span class="joint-swatch" style="background:#FFD60A"></span> Demo</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="statusbar mono">
+      <div id="statusbar-left">dobotlink: connecting</div>
+      <div class="status-hints">
+        <span class="hint-item"><kbd>?</kbd> Help</span>
+        <span class="hint-item"><kbd>Space</kbd> Start/Refresh</span>
+        <span class="hint-item"><kbd>J</kbd>/<kbd>K</kbd> Port</span>
+        <span class="hint-item"><kbd>1-4</kbd> View</span>
+        <span class="hint-item"><kbd>C</kbd> Reset</span>
+        <span class="hint-item"><kbd>Q</kbd> Quit</span>
+      </div>
+    </footer>
+  </div>
+
+  <div id="help-overlay" class="help-overlay hidden">
+    <div id="help-title" class="help-title">Shortcuts</div>
+    <div id="help-rows" class="help-rows"></div>
+  </div>
+
+  <!-- Three.js from CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.158.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ============ Configuration ============
+    const BRIDGE_WS_PORT = 9090;   // DobotLink robot JSON-RPC WebSocket
+    const POLL_INTERVAL = 300;
+
+    // Dobot Magician URDF dimensions (meters)
+    const L2_LEN = 0.135;
+    const L3_LEN = 0.147;
+    const L4_LEN = 0.060;
+    const J2_OFF = 20 * Math.PI / 180;
+    const J3_OFF = 7 * Math.PI / 180;
+    const SCENE_SCALE = 100;
+    const DEG2RAD = Math.PI / 180;
+
+    const JOINT_NAMES = ["Base", "Shoulder", "Elbow", "Wrist", "Gripper"];
+    const JOINT_LIMITS = [
+      { min: -90, max: 90, step: 1 },    // J1 Base
+      { min: -20, max: 85, step: 1 },    // J2 Shoulder
+      { min: -20, max: 85, step: 1 },    // J3 Elbow
+      { min: -135, max: 135, step: 1 },  // J4 Wrist / roll
+    ];
+
+    const COLOR_MAP = {
+      not_connected: '#D8281C',
+      connected_moving: '#00BFFF',
+      connected_idle: '#6FA8DC',
+    };
+
+    // ============ State ============
+    const state = {
+      payload: null,
+      selectedIndex: 0,
+      demoMode: true,
+      targetAngles: [0, 20, 7, 0, 0],
+      currentAngles: [0, 20, 7, 0, 0],
+      connected: false,
+      jointStates: [
+        { isMoving:false, isConnected:false, color:COLOR_MAP.not_connected },
+        { isMoving:false, isConnected:false, color:COLOR_MAP.not_connected },
+        { isMoving:false, isConnected:false, color:COLOR_MAP.not_connected },
+        { isMoving:false, isConnected:false, color:COLOR_MAP.not_connected },
+        { isMoving:false, isConnected:false, color:COLOR_MAP.not_connected },
+      ],
+      ws: null,
+      wsPending: null,   // {resolve, reject, id}
+      nextId: 1,
+    };
+
+    // ============ Three.js Scene ============
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0d12);
+
+    const camera = new THREE.PerspectiveCamera(38, container.clientWidth / Math.max(container.clientHeight,1), 0.5, 400);
+    const VIEWS = {
+      iso: { pos: new THREE.Vector3(36,30,38), target: new THREE.Vector3(9,13,0) },
+      top: { pos: new THREE.Vector3(10,62,0.01), target: new THREE.Vector3(10,0,0) },
+      front: { pos: new THREE.Vector3(58,15,0), target: new THREE.Vector3(8,13,0) },
+      side: { pos: new THREE.Vector3(10,15,58), target: new THREE.Vector3(10,13,0) },
+    };
+    camera.position.copy(VIEWS.iso.pos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias:true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.minDistance = 16;
+    controls.maxDistance = 130;
+    controls.target.copy(VIEWS.iso.target);
+    controls.update();
+
+    const minorGrid = new THREE.GridHelper(80, 80, 0x162030, 0x101722);
+    scene.add(minorGrid);
+    const majorGrid = new THREE.GridHelper(80, 16, 0x22324a, 0x1a2638);
+    majorGrid.position.y = 0.01;
+    scene.add(majorGrid);
+
+    function makeCircleArc(radiusCm, color, opacity=0.45, dashed=false) {
+      const points = [], segs = 96;
+      for (let i=0; i<=segs; i++) {
+        const theta = -Math.PI*0.75 + (i/segs)*(Math.PI*1.5);
+        points.push(new THREE.Vector3(Math.cos(theta)*radiusCm, 0.02, -Math.sin(theta)*radiusCm));
+      }
+      const geom = new THREE.BufferGeometry().setFromPoints(points);
+      const mat = dashed ? new THREE.LineDashedMaterial({color, transparent:true, opacity, dashSize:0.9, gapSize:0.6})
+        : new THREE.LineBasicMaterial({color, transparent:true, opacity});
+      const line = new THREE.Line(geom, mat);
+      if (dashed) line.computeLineDistances();
+      return line;
+    }
+    scene.add(makeCircleArc(32.0, 0x3b689c, 0.42, true));
+    scene.add(makeCircleArc(13.5, 0x3b689c, 0.28, true));
+
+    const axisLen = 8;
+    const originGroup = new THREE.Group();
+    originGroup.position.set(0, 0.03, 0);
+    const addAxis = (to, color) => {
+      const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), to]);
+      originGroup.add(new THREE.Line(geom, new THREE.LineBasicMaterial({color, transparent:true, opacity:0.75})));
+    };
+    addAxis(new THREE.Vector3(axisLen,0,0), 0xd84b44);
+    addAxis(new THREE.Vector3(0,0,-axisLen), 0x38b27b);
+    addAxis(new THREE.Vector3(0,axisLen,0), 0x5da9ff);
+    scene.add(originGroup);
+
+    // Kinematic hierarchy
+    const robotRoot = new THREE.Group();
+    robotRoot.position.set(0, 0.131 * SCENE_SCALE, 0);
+    robotRoot.rotation.x = -Math.PI / 2;
+    robotRoot.scale.setScalar(SCENE_SCALE);
+    scene.add(robotRoot);
+
+    const linkBase = new THREE.Group();
+    robotRoot.add(linkBase);
+    const joint1Group = new THREE.Group(); linkBase.add(joint1Group);
+    const joint2Group = new THREE.Group(); joint1Group.add(joint2Group);
+    const link2Visual = new THREE.Group(); link2Visual.rotation.y = -J2_OFF; joint2Group.add(link2Visual);
+    const joint3Group = new THREE.Group(); joint3Group.position.set(0,0,L2_LEN); joint2Group.add(joint3Group);
+    const link3Visual = new THREE.Group();
+    link3Visual.position.set(L2_LEN*Math.sin(J3_OFF), 0, -L2_LEN*Math.cos(J3_OFF));
+    link3Visual.rotation.y = -(J2_OFF + J3_OFF);
+    joint3Group.add(link3Visual);
+    const joint4Group = new THREE.Group(); joint4Group.position.set(L3_LEN,0,0); joint3Group.add(joint4Group);
+    const link4Visual = new THREE.Group();
+    link4Visual.position.set(-(L2_LEN*Math.sin(J2_OFF) + L3_LEN*Math.cos(J2_OFF+J3_OFF)), 0, L2_LEN - (L2_LEN*Math.cos(J2_OFF) + L3_LEN*Math.sin(J2_OFF+J3_OFF)));
+    joint4Group.add(link4Visual);
+    const joint5Group = new THREE.Group(); joint5Group.position.set(L4_LEN,0,0); joint4Group.add(joint5Group);
+    const link5Visual = new THREE.Group();
+    link5Visual.position.set(-(L2_LEN*Math.sin(J2_OFF) + L3_LEN*Math.cos(J2_OFF+J3_OFF) + L4_LEN), 0, L2_LEN - (L2_LEN*Math.cos(J2_OFF) + L3_LEN*Math.sin(J2_OFF+J3_OFF)));
+    joint5Group.add(link5Visual);
+    const suctionGroup = new THREE.Group(); const gripperGroup = new THREE.Group(); gripperGroup.visible=false;
+    link5Visual.add(suctionGroup); link5Visual.add(gripperGroup);
+
+    const occlusionMat = new THREE.MeshBasicMaterial({color:0x090c12, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1});
+    const linkMaterials = {
+      base: new THREE.LineBasicMaterial({color:0x4b6b8f, transparent:true, opacity:0.85}),
+      j1: new THREE.LineBasicMaterial({color:0x4b5e76, transparent:true, opacity:0.92}),
+      j2: new THREE.LineBasicMaterial({color:0x4b5e76, transparent:true, opacity:0.92}),
+      j3: new THREE.LineBasicMaterial({color:0x4b5e76, transparent:true, opacity:0.92}),
+      j4: new THREE.LineBasicMaterial({color:0x4b5e76, transparent:true, opacity:0.92}),
+      j5: new THREE.LineBasicMaterial({color:0x4b5e76, transparent:true, opacity:0.92}),
+    };
+
+    function convertToBlueprint(daeScene, lineMaterial) {
+      daeScene.rotation.set(0,0,0); daeScene.updateMatrixWorld(true);
+      const group = new THREE.Group();
+      daeScene.traverse((child) => {
+        if (!child.isMesh || !child.geometry) return;
+        const worldGeom = child.geometry.clone(); worldGeom.applyMatrix4(child.matrixWorld);
+        group.add(new THREE.Mesh(worldGeom, occlusionMat));
+        group.add(new THREE.LineSegments(new THREE.EdgesGeometry(worldGeom, 20), lineMaterial));
+      });
+      return group;
+    }
+
+    function createPivotMarker(radius) {
+      const geom = new THREE.RingGeometry(radius*0.72, radius, 24);
+      const mat = new THREE.MeshBasicMaterial({color:COLOR_MAP.not_connected, side:THREE.DoubleSide, transparent:true, opacity:0.9});
+      return new THREE.Mesh(geom, mat);
+    }
+    const pivotMarkers = [0.016,0.014,0.013,0.011,0.009].map(r=>createPivotMarker(r));
+    pivotMarkers[0].position.set(0,0,0.001); joint1Group.add(pivotMarkers[0]);
+    pivotMarkers[1].rotation.x = Math.PI/2; pivotMarkers[1].position.set(0,0.025,0); joint2Group.add(pivotMarkers[1]);
+    pivotMarkers[2].rotation.x = Math.PI/2; pivotMarkers[2].position.set(0,0.022,0); joint3Group.add(pivotMarkers[2]);
+    pivotMarkers[3].rotation.x = Math.PI/2; pivotMarkers[3].position.set(0,0.018,0); joint4Group.add(pivotMarkers[3]);
+    pivotMarkers[4].position.set(0,0,-0.05); joint5Group.add(pivotMarkers[4]);
+
+    const tcpReticle = new THREE.Mesh(new THREE.RingGeometry(1.1,1.45,32), new THREE.MeshBasicMaterial({color:0xffd60a, side:THREE.DoubleSide, transparent:true, opacity:0.85}));
+    tcpReticle.rotation.x = -Math.PI/2; tcpReticle.visible=false; scene.add(tcpReticle);
+    const tcpPlumb = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,10,0)]), new THREE.LineDashedMaterial({color:0xffd60a, transparent:true, opacity:0.55, dashSize:0.6, gapSize:0.4}));
+    tcpPlumb.visible=false; scene.add(tcpPlumb);
+
+    let meshesLoaded = false;
+    async function loadMagicianMeshes() {
+      const loader = new THREE.ColladaLoader();
+      const loadOne = (file) => new Promise((res,rej)=>loader.load(`./models/magician/${file}`, res, undefined, rej));
+      try {
+        const [base,l1,l2,l3,l4,suction,gripper] = await Promise.all([
+          loadOne('magicianBase.dae'), loadOne('magicianLink1.dae'), loadOne('magicianLink2.dae'),
+          loadOne('magicianLink3.dae'), loadOne('magicianLink4.dae'),
+          loadOne('magicianSuctionCup.dae'), loadOne('magicianGripper.dae'),
+        ]);
+        linkBase.add(convertToBlueprint(base.scene, linkMaterials.base));
+        joint1Group.add(convertToBlueprint(l1.scene, linkMaterials.j1));
+        link2Visual.add(convertToBlueprint(l2.scene, linkMaterials.j2));
+        link3Visual.add(convertToBlueprint(l3.scene, linkMaterials.j3));
+        link4Visual.add(convertToBlueprint(l4.scene, linkMaterials.j4));
+        suctionGroup.add(convertToBlueprint(suction.scene, linkMaterials.j5));
+        gripperGroup.add(convertToBlueprint(gripper.scene, linkMaterials.j5));
+        document.getElementById('mesh-status').textContent = 'SCALE 1:1 MM · URDF MAGICIAN.DAE';
+        meshesLoaded = true;
+      } catch (err) {
+        console.error('Failed to load Collada meshes:', err);
+        document.getElementById('mesh-status').textContent = `CAD LOAD ERROR: ${err.message||err}`;
+      }
+    }
+
+    function setCameraView(k) {
+      const p = VIEWS[k] || VIEWS.iso;
+      camera.position.copy(p.pos); controls.target.copy(p.target); controls.update();
+      document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active', b.dataset.view===k));
+    }
+    function setTool(t) {
+      suctionGroup.visible = t==='suction';
+      gripperGroup.visible = t==='gripper';
+      document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active', b.dataset.tool===t));
+    }
+
+    // ============ Bridge WebSocket ============
+    function wsConnect() {
+      const ws = new WebSocket(`ws://localhost:${BRIDGE_WS_PORT}/`);
+      state.ws = ws;
+      ws.onopen = () => { console.log('Bridge WS connected'); state.wsPending = null; };
+      ws.onclose = () => { state.ws = null; console.log('Bridge WS closed'); };
+      ws.onerror = (e) => { console.error('Bridge WS error', e); state.ws = null; };
+      ws.onmessage = (evt) => {
+        try { const msg = JSON.parse(evt.data); if (state.wsPending && state.wsPending.id === msg.id) { state.wsPending.resolve(msg); state.wsPending=null; } } catch(e){}
+      };
+    }
+    function wsSend(method, params={}) {
+      return new Promise((resolve,reject)=>{
+        if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { reject(new Error('Bridge WebSocket not open')); return; }
+        const id = state.nextId++;
+        state.wsPending = { id, resolve, reject };
+        state.ws.send(JSON.stringify({ jsonrpc:'2.0', method, id, params }));
+        setTimeout(()=>{ if (state.wsPending && state.wsPending.id===id) { state.wsPending=null; reject(new Error('Bridge WS timeout')); } }, 1000);
+      });
+    }
+
+    // ============ UI ============
+    function formatFixed(v, digits=1) { return Number(v||0).toFixed(digits); }
+
+    function setStatus(online, label, demo) {
+      const pill = document.getElementById('status-pill');
+      const lbl = document.getElementById('status-label');
+      pill.className = 'status-badge';
+      if (demo) { pill.classList.add('status-demo'); lbl.textContent = 'Demo mode'; }
+      else if (online) { pill.classList.add('status-online'); lbl.textContent = label||'Online'; }
+      else { pill.classList.add('status-offline'); lbl.textContent = label||'Offline'; }
+    }
+
+    function renderUI() {
+      const p = state.payload;
+      const demo = state.demoMode;
+
+      // Mode badge + meta
+      const badge = document.getElementById('mode-badge');
+      const meta = document.getElementById('meta-grid');
+      const offline = document.getElementById('offline-note');
+      const labLabel = document.getElementById('lab-label');
+      const labVal = document.getElementById('lab-value');
+      const bridgeLabel = document.getElementById('bridge-label');
+      const bridgeVal = document.getElementById('bridge-value');
+
+      if (p && p.snapshot) {
+        meta.style.display='grid'; offline.style.display='none';
+        labLabel.textContent='Lab protocol'; labVal.textContent = p.snapshot.labVersion || '—';
+        bridgeLabel.textContent='Bridge'; bridgeVal.textContent = p.snapshot.version || '—';
+        badge.textContent = p.snapshot.initializationWrites ? 'RW' : 'RO';
+        badge.title = p.snapshot.initializationWrites ? 'Initialization writes enabled' : 'Read-only device mode';
+        document.getElementById('start-btn').style.display='none';
+        setStatus(true, p.snapshot.version, demo);
+      } else {
+        meta.style.display='none'; offline.style.display='block';
+        offline.textContent = p?.error || 'Bridge not running';
+        badge.textContent='DOWN'; badge.title='';
+        document.getElementById('start-btn').style.display='inline-block';
+        setStatus(false, p?.error||'Bridge not running', demo);
+      }
+
+      // Device list
+      const devices = (p && p.devices) || [];
+      if (devices.length===0) state.selectedIndex=0;
+      else if (state.selectedIndex>=devices.length) state.selectedIndex=devices.length-1;
+
+      const devTitle = document.getElementById('devices-title');
+      devTitle.textContent = devices.length===0 ? 'Devices' : devices.length + ' devices';
+      const devList = document.getElementById('device-list');
+      devList.innerHTML='';
+      if (devices.length===0) {
+        const empty = document.createElement('div');
+        empty.className='device-row';
+        empty.innerHTML = `<span class="device-sub">No arm is attached</span>`;
+        devList.appendChild(empty);
+      } else {
+        devices.forEach((dev, idx)=>{
+          const row = document.createElement('div');
+          row.className = `device-row${idx===state.selectedIndex?' selected':''}`;
+          row.onclick = ()=>{ state.selectedIndex=idx; renderUI(); };
+          const info = document.createElement('div'); info.className='device-info';
+          const name = document.createElement('div'); name.className='device-name mono'; name.textContent=dev.portName;
+          const sub = document.createElement('div'); sub.className='device-sub'; sub.textContent = dev.model || dev.description || 'USB Serial';
+          info.appendChild(name); info.appendChild(sub);
+          const badgeEl = document.createElement('div');
+          const isConn = dev.status==='connected';
+          badgeEl.className = `device-state${isConn?' connected':''}${demo?' demo':''}`;
+          badgeEl.textContent = demo ? 'Demo' : (isConn ? 'Connected' : 'Unconnected');
+          row.appendChild(info); row.appendChild(badgeEl); devList.appendChild(row);
+        });
+      }
+
+      const selected = devices[state.selectedIndex] || null;
+      document.getElementById('model-chip').textContent = (selected?.model || selected?.description || 'DOBOT MAGICIAN').toUpperCase();
+      document.getElementById('dwg-title').textContent = `DWG-01 // ${(selected?.model || selected?.description || 'DOBOT MAGICIAN').toUpperCase()} CAD SCHEMATIC`;
+
+      // Pose
+      const poseSection = document.getElementById('pose-section');
+      const poseGrid = document.getElementById('pose-grid');
+      const useDemo = demo && !selected;
+      const poseSource = useDemo ? null : (selected && selected.status==='connected' && selected.pose ? selected.pose : null);
+
+      if (poseSource) {
+        state.connected = true;
+        poseSection.style.display='flex';
+        poseGrid.innerHTML = ['x','y','z','r'].map(a=>`
+          <div class="pose-cell"><span class="pose-axis">${a.toUpperCase()}</span><span class="pose-val">${formatFixed(poseSource[a],1)}</span></div>`).join('');
+      } else {
+        state.connected = Boolean(selected && selected.status==='connected');
+        poseSection.style.display='none';
+      }
+
+      // Joints — real or demo
+      const canWrite = Boolean(selected && selected.status==='connected' && p && p.snapshot && p.snapshot.initializationWrites);
+      const jointControlsEnabled = demo || canWrite;
+
+      const joints = (selected ? [
+        {index:0,name:'Base', angle:0, isMoving:false, isConnected:false, color:COLOR_MAP.not_connected},
+        {index:1,name:'Shoulder', angle:20, isMoving:false, isConnected:false, color:COLOR_MAP.not_connected},
+        {index:2,name:'Elbow', angle:7, isMoving:false, isConnected:false, color:COLOR_MAP.not_connected},
+        {index:3,name:'Wrist', angle:0, isMoving:false, isConnected:false, color:COLOR_MAP.not_connected},
+        {index:4,name:'Gripper', angle:0, isMoving:false, isConnected:false, color:COLOR_MAP.not_connected},
+      ] : []);
+
+      joints.forEach((joint, idx)=>{
+        let angle, isMoving, isConnected, color;
+        if (demo) {
+          angle = state.targetAngles[idx];
+          isMoving = false;
+          isConnected = true;
+          color = COLOR_MAP.connected_idle;
+        } else if (selected && selected.status==='connected' && selected.pose) {
+          const ja = selected.pose.joint_angle || [];
+          angle = ja[idx] !== undefined ? ja[idx] : 0;
+          isMoving = false;
+          isConnected = true;
+          color = COLOR_MAP.connected_idle;
+        } else {
+          angle = 0; isMoving=false; isConnected=false; color=COLOR_MAP.not_connected;
+        }
+        state.jointStates[idx] = {isMoving, isConnected, color, angle};
+
+        const limit = JOINT_LIMITS[idx];
+        const ctrl = limit && jointControlsEnabled
+          ? `<div class="joint-control"><input type="range" class="joint-slider" data-joint="${idx}" min="${limit.min}" max="${limit.max}" step="${limit.step}" value="${angle}"><input type="number" class="joint-input" data-joint="${idx}" min="${limit.min}" max="${limit.max}" step="${limit.step}" value="${angle}"></div>`
+          : `<span style="color:#787e8c;min-width:44px;text-align:right">—</span>`;
+
+        const tag = !isConnected ? 'off' : isMoving ? 'mov' : 'idle';
+        const angleText = isConnected ? `${formatFixed(angle,1)}°` : '—';
+        const row = document.createElement('div');
+        row.className = 'joint-row';
+        row.dataset.joint = idx;
+        row.innerHTML = `
+          <span class="joint-swatch" style="background:${color}"></span>
+          <span class="joint-name">J${idx+1} ${joint.name}</span>
+          <span class="joint-angle">${angleText}</span>
+          <span class="joint-state-tag">${tag}</span>
+          ${ctrl}
+        `;
+        document.getElementById('joints-list').appendChild(row);
+      });
+
+      // Status bar
+      const sb = document.getElementById('statusbar-left');
+      const modeText = p && p.snapshot
+        ? (p.snapshot.initializationWrites ? 'Initialization writes enabled' : 'Read-only device mode')
+        : 'Bridge not running';
+      sb.textContent = (p && p.online ? `dobotlink ${p.snapshot.version} · ${devices.length} device(s) · ${modeText}` : `dobotlink offline · ${modeText}`);
+    }
+
+    // ============ Joint control ============
+    function setupJointControls() {
+      const list = document.getElementById('joints-list');
+      list.oninput = (e)=>{
+        const c = e.target.closest('[data-joint]'); if(!c) return;
+        const idx = Number(c.dataset.joint); const v = Number(c.value);
+        if(!Number.isFinite(v)) return;
+        state.targetAngles[idx] = v;
+        const parent = c.parentElement; if(!parent) return;
+        const pair = c.classList.contains('joint-slider') ? parent.querySelector('.joint-input') : parent.querySelector('.joint-slider');
+        if(pair) pair.value = v;
+      };
+      list.onchange = async (e)=>{
+        const c = e.target.closest('[data-joint]'); if(!c) return;
+        const idx = Number(c.dataset.joint); const v = Number(c.value);
+        if(!Number.isFinite(v)) return;
+        state.targetAngles[idx] = v;
+        if (state.demoMode) { renderUI(); return; }
+        // Send to real bridge via WebSocket
+        try {
+          const devices = (state.payload && state.payload.devices) || [];
+          const selected = devices[state.selectedIndex];
+          if (!selected || selected.status !== 'connected') return;
+          await wsSend('dobotlink.Magician.MoveToJoint', {
+            portName: selected.portName,
+            mode: 2,
+            j1: state.targetAngles[0],
+            j2: state.targetAngles[1],
+            j3: state.targetAngles[2],
+            j4: state.targetAngles[3],
+          });
+        } catch (err) { console.error('Failed to move joint:', err); }
+      };
+    }
+
+    // ============ Animation ============
+    function animate() {
+      requestAnimationFrame(animate);
+      for (let i=0;i<5;i++) {
+        state.currentAngles[i] += (state.targetAngles[i]-state.currentAngles[i])*0.2;
+      }
+      const [j1,j2,j3Abs,j4] = state.currentAngles;
+      joint1Group.rotation.z = j1 * DEG2RAD;
+      joint2Group.rotation.y = j2 * DEG2RAD;
+      joint3Group.rotation.y = (j3Abs - j2) * DEG2RAD;
+      joint4Group.rotation.y = -j3Abs * DEG2RAD;
+      joint5Group.rotation.z = j4 * DEG2RAD;
+
+      const anyConn = state.connected;
+      linkMaterials.base.color.set(anyConn ? 0x4b6b8f : 0x4b5e76);
+      const keys=['j1','j2','j3','j4','j5'];
+      for (let i=0;i<5;i++) {
+        const js = state.jointStates[i];
+        pivotMarkers[i].material.color.set(js.color);
+        const mat = linkMaterials[keys[i]];
+        mat.color.set(js.isConnected ? (js.isMoving ? 0x00BFFF : 0x6FA8DC) : 0x4b5e76);
+      }
+
+      if (state.connected && state.payload) {
+        const selected = (state.payload.devices||[])[state.selectedIndex];
+        const pose = selected && selected.status==='connected' && selected.pose ? selected.pose : null;
+        if (pose) {
+          const tx = pose.x * 0.1;
+          const ty = Math.max(0.1, (pose.z + 131) * 0.1);
+          const tz = -pose.y * 0.1;
+          tcpReticle.position.set(tx, 0.04, tz);
+          tcpReticle.visible=true;
+          tcpPlumb.geometry.setFromPoints([new THREE.Vector3(tx,0.04,tz), new THREE.Vector3(tx,ty,tz)]);
+          tcpPlumb.computeLineDistances();
+          tcpPlumb.visible=true;
+        } else {
+          tcpReticle.visible=false; tcpPlumb.visible=false;
+        }
+      } else {
+        tcpReticle.visible=false; tcpPlumb.visible=false;
+      }
+      controls.update(); renderer.render(scene,camera);
+    }
+    window.addEventListener('resize', ()=>{
+      camera.aspect = container.clientWidth / Math.max(container.clientHeight,1);
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    // ============ Keyboard ============
+    function selectRelative(delta){
+      const count = (state.payload && state.payload.devices) ? state.payload.devices.length : 0;
+      if (count===0) return;
+      state.selectedIndex = (state.selectedIndex + delta + count) % count;
+      renderUI();
+    }
+    function toggleHelp(f){ state.helpOpen = typeof f==='boolean' ? f : !state.helpOpen; document.getElementById('help-overlay').classList.toggle('hidden', !state.helpOpen); }
+    function startOrRefresh(){ if (state.payload && state.payload.online) { refreshState(); return; } startBridge(); }
+
+    async function startBridge() {
+      // Try to start via the bridge's own open command or just tell user
+      // The browser can't start a systemd service, so we just show status
+      try {
+        // Try connecting to see if bridge is already running
+        await wsSend('dobotlink.api.GetVersion');
+      } catch(e) {
+        alert('DobotLink bridge is not running.\n\nStart it in a terminal:\n  dobotlink serve --initialization-writes --port /dev/ttyACM0\n\n(Replace /dev/ttyACM0 with your Dobot device node.)');
+      }
+    }
+    async function refreshState(){
+      try {
+        // Fetch status via HTTP GET from bridge control socket — not possible from browser.
+        // Instead, probe the robot WS port.
+        await wsSend('dobotlink.api.GetVersion');
+        // If we get here, WS port is up. Query ports.
+        const res = await wsSend('dobotlink.Magician.SearchDobot', {filter:''});
+        state.payload = { online:true, snapshot:{version:'0.1.0', labVersion:'—', initializationWrites:false}, ports:res.result||[], devices:[] };
+        // Enrich devices with status
+        const listRes = await wsSend('dobotlink.api.ShowAvailablePorts', {});
+        const ports = (listRes.result||[]).map(p=>({...p, status:'unconnected', model:''}));
+        state.payload.ports = ports;
+        state.payload.devices = ports;
+        renderUI();
+      } catch (e) {
+        state.payload = { online:false, snapshot:null, ports:[], devices:[], error:'Bridge WebSocket not reachable on port '+BRIDGE_WS_PORT };
+        renderUI();
+      }
+    }
+
+    // ============ Init ============
+    async function init(){
+      animate();
+      loadMagicianMeshes();
+
+      // Setup WebSocket (reconnect on failure)
+      wsConnect();
+      setInterval(()=>{ if (!state.ws) wsConnect(); }, 2000);
+
+      // Initial refresh
+      await refreshState();
+
+      // Keyboard
+      window.addEventListener('keydown', (e)=>{
+        if (e.metaKey||e.ctrlKey||e.altKey) return;
+        if (e.key==='?'||(e.key==='/'&&e.shiftKey)){e.preventDefault();toggleHelp();}
+        else if (e.key==='Escape' && state.helpOpen){e.preventDefault();toggleHelp(false);}
+        else if (e.key===' '){e.preventDefault();startOrRefresh();}
+        else if (e.key==='j'||e.key==='J'||e.key==='ArrowDown'){e.preventDefault();selectRelative(1);}
+        else if (e.key==='k'||e.key==='K'||e.key==='ArrowUp'){e.preventDefault();selectRelative(-1);}
+        else if (e.key==='1'){setCameraView('iso');}
+        else if (e.key==='2'){setCameraView('top');}
+        else if (e.key==='3'){setCameraView('front');}
+        else if (e.key==='4'){setCameraView('side');}
+        else if (e.key==='r'||e.key==='R'){e.preventDefault();refreshState();}
+        else if (e.key==='c'||e.key==='C'){e.preventDefault();setCameraView('iso');}
+        else if (e.key==='q'||e.key==='Q'){e.preventDefault();window.close();}
+      });
+
+      // Demo toggle
+      document.getElementById('demo-toggle').onchange = (e)=>{
+        state.demoMode = e.target.checked;
+        renderUI();
+      };
+
+      // Buttons
+      document.getElementById('start-btn').onclick = startBridge;
+      document.getElementById('refresh-btn').onclick = refreshState;
+      document.getElementById('camera-btn').onclick = ()=>setCameraView('iso');
+      document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setCameraView(b.dataset.view));
+      document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+      document.getElementById('help-rows').innerHTML = [
+        ['?','Show/hide shortcuts'],
+        ['Space','Start/refresh bridge'],
+        ['J / ↓','Select next device'],
+        ['K / ↑','Select previous device'],
+        ['1-4','Switch view (ISO/TOP/FRONT/SIDE)'],
+        ['R','Refresh'],
+        ['C','Reset 3D camera'],
+        ['Q','Quit'],
+      ].map(([k,l])=>`<div class="help-row"><span class="key-cap mono">${k}</span><span>${l}</span></div>`).join('');
+
+      setupJointControls();
+    }
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
