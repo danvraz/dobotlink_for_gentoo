@@ -47,6 +47,7 @@ var usbBridges = map[string]string{
 	"10c4:ea60": "CP210x USB to UART Bridge",
 	"1a86:7523": "USB Serial Device (CH340)",
 	"1a86:5523": "USB Serial Device (CH341)",
+	"1a86:55d4": "USB Serial Device (QinHeng CH340)",
 	"0403:6001": "USB Serial Device (FTDI)",
 	"f055:9800": "Pyboard USB Serial Device",
 }
