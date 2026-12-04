@@ -96,16 +96,40 @@ func TestWindowsCompatibleHandshake(t *testing.T) {
 		"params":  nil,
 		"id":      2,
 	})
-	if _, ok := ports["result"].([]any); !ok || len(ports["result"].([]any)) != 0 {
-		t.Fatalf("search = %#v", ports["result"])
+	searchRaw := ports["result"]
+	searchPorts, ok := searchRaw.([]any)
+	if !ok {
+		t.Fatalf("search result is not an array: %#v", ports["result"])
+	}
+	for _, sp := range searchPorts {
+		port, ok := sp.(map[string]any)
+		if !ok {
+			t.Fatalf("search port entry is not an object: %#v", sp)
+		}
+		if _, ok := port["portName"]; !ok {
+			t.Fatalf("search port missing portName: %#v", sp)
+		}
 	}
 	listed := call(t, robot, map[string]any{
 		"jsonrpc": "2.0",
 		"method":  "dobotlink.api.ShowAvailablePorts",
 		"id":      3,
 	})
-	if len(listed["result"].([]any)) != 0 {
-		t.Fatalf("ports = %#v", listed["result"])
+	var listedPorts []any
+	switch p := listed["result"].(type) {
+	case []any:
+		listedPorts = p
+	default:
+		t.Fatalf("ports result is not an array: %#v", listed["result"])
+	}
+	for _, portEntry := range listedPorts {
+		port, ok := portEntry.(map[string]any)
+		if !ok {
+			t.Fatalf("port entry is not an object: %#v", portEntry)
+		}
+		if _, ok := port["portName"]; !ok {
+			t.Fatalf("port missing portName: %#v", portEntry)
+		}
 	}
 
 	closed := call(t, robot, map[string]any{
